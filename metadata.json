@@ -1,0 +1,6 @@
+{
+  "name": "D0XA",
+  "description": "AI-powered accessibility and adoption platform for regional-language communities across India — helping students, educators, entrepreneurs, and everyday users turn AI knowledge into practical outcomes.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
