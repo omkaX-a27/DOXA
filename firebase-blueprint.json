@@ -1,0 +1,21 @@
+{
+  "entities": {
+    "HealthCheck": {
+      "title": "HealthCheck",
+      "description": "Internal startup connectivity document used to verify Firestore reachability.",
+      "type": "object",
+      "properties": {
+        "ok": {
+          "type": "boolean",
+          "description": "Connectivity marker."
+        }
+      }
+    }
+  },
+  "firestore": {
+    "/test/{docId}": {
+      "schema": "HealthCheck",
+      "description": "Read-only placeholder path; user Revision Shelf data stays stored privately in browser localStorage."
+    }
+  }
+}

@@ -54,7 +54,7 @@ export function DoxaDifferentiationSection() {
   return (
     <section
       id="differentiation"
-      className="relative scroll-mt-20 overflow-hidden bg-white px-4 pt-24 pb-28 text-[#0F1115]"
+      className="relative scroll-mt-20 overflow-x-clip bg-white px-4 pt-24 pb-28 text-[#0F1115]"
     >
       {/* Subtle seamless blush + cobalt aura */}
       <div
@@ -95,11 +95,11 @@ export function DoxaDifferentiationSection() {
                     : 'border-black/[0.08] shadow-[0_14px_36px_rgba(15,17,21,0.04)] hover:border-black/15'
                 }`}
               >
-                <div className="flex items-start justify-between gap-3">
+                <div className="flex flex-wrap items-start justify-between gap-2.5">
                   <h3 className="text-xl font-semibold tracking-tight text-[#0F1115]">
                     {card.title}
                   </h3>
-                  <span className="shrink-0 rounded-full bg-[#F4F5F7] px-3 py-1 text-[11px] font-medium text-[#334155]">
+                  <span className="shrink-0 whitespace-nowrap rounded-full bg-[#F4F5F7] px-3 py-1.5 text-[11px] font-medium leading-none tracking-[0.015em] text-[#334155]">
                     {card.highlight}
                   </span>
                 </div>
@@ -125,24 +125,24 @@ export function DoxaDifferentiationSection() {
         </div>
 
         {/* Full-width bottom trust & architecture bar */}
-        <div className="mt-5 rounded-[26px] border border-black/[0.08] bg-white p-7 shadow-[0_14px_36px_rgba(15,17,21,0.04)] sm:p-8">
-          <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
+        <div className="mt-5 overflow-visible rounded-[26px] border border-black/[0.08] bg-white p-7 pb-8 shadow-[0_14px_36px_rgba(15,17,21,0.04)] sm:p-8 sm:pb-9">
+          <div className="flex flex-col justify-between gap-6 overflow-visible lg:flex-row lg:items-center">
             <div className="max-w-md">
               <h3 className="text-xl font-semibold tracking-tight text-[#0F1115]">
                 Architecture & control
               </h3>
-              <p className="mt-2 text-sm leading-relaxed text-[#64748B]">
+              <p className="mt-2 text-sm leading-relaxed tracking-[0.008em] text-[#64748B]">
                 Every workflow runs behind server-side controls, scoped permissions, and clear boundaries—engineered to scale without retrofitting.
               </p>
             </div>
 
-            <div className="flex flex-wrap gap-2.5 lg:max-w-xl lg:justify-end">
+            <div className="flex flex-wrap gap-2 overflow-visible pb-4 sm:pb-5 lg:max-w-xl lg:justify-end">
               {GOVERNANCE_PILLS.map((pill) => (
                 <span
                   key={pill.label}
-                  className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-medium ${pill.tone}`}
+                  className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 py-1.5 text-xs font-medium leading-snug tracking-[0.01em] ${pill.tone}`}
                 >
-                  <span className="h-1.5 w-1.5 rounded-full bg-current opacity-80" />
+                  <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-current opacity-80" />
                   {pill.label}
                 </span>
               ))}
@@ -150,17 +150,17 @@ export function DoxaDifferentiationSection() {
           </div>
         </div>
 
-        {/* Calm closing CTA before dark footer */}
-        <div className="mt-12 flex flex-col items-center justify-center gap-3 text-center sm:flex-row">
+        {/* Calm closing CTA before footer */}
+        <div className="relative z-20 mt-12 flex flex-col items-center justify-center gap-3 text-center sm:flex-row">
           <a
             href="#workflows"
-            className="rounded-full bg-[#0F1115] px-6 py-3 text-sm font-medium text-white transition hover:bg-[#246BFD] active:scale-95"
+            className="rounded-full bg-[#0F1115] px-6 py-3 text-sm font-medium tracking-[0.01em] text-white transition hover:bg-[#246BFD] active:scale-95"
           >
             Run a D0XA Workflow →
           </a>
           <a
             href="#proof"
-            className="rounded-full border border-black/10 bg-white px-6 py-3 text-sm font-medium text-[#0F1115] transition hover:border-[#246BFD] hover:text-[#246BFD]"
+            className="rounded-full border border-black/10 bg-white px-6 py-3 text-sm font-medium tracking-[0.01em] text-[#0F1115] transition hover:border-[#246BFD] hover:text-[#246BFD]"
           >
             Compare Outputs
           </a>

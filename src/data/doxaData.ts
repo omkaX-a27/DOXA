@@ -22,6 +22,111 @@ export interface AudienceQuickAction {
   prompt: string;
 }
 
+export type MarkWeight = '2M' | '3M' | '5M';
+
+export const MARK_WEIGHTS: {
+  value: MarkWeight;
+  label: string;
+  badge: string;
+  hint: string;
+}[] = [
+  { value: '2M', label: '2M', badge: '2-Mark Format', hint: '2-line definition + key terms' },
+  { value: '3M', label: '3M', badge: '3-Mark Format', hint: '3–4 bullets + formula/rule' },
+  { value: '5M', label: '5M', badge: '5-Mark Format', hint: 'Intro, 4–5 points, cue, conclusion' },
+];
+
+export const STUDY_LANGUAGE_OPTIONS = [
+  { code: 'auto' as const, label: 'Auto' },
+  { code: 'bn' as const, label: 'বাংলা' },
+  { code: 'bilingual' as const, label: 'BN + EN' },
+];
+
+export type StudyLanguageCode = (typeof STUDY_LANGUAGE_OPTIONS)[number]['code'] | 'en';
+
+export const SETTINGS_LANGUAGE_OPTIONS: {
+  code: StudyLanguageCode;
+  label: string;
+  hint: string;
+}[] = [
+  { code: 'en', label: 'English', hint: 'Clear Indian English' },
+  { code: 'bn', label: 'বাংলা', hint: 'Natural Bengali script' },
+  { code: 'bilingual', label: 'Bilingual', hint: 'BN + EN exam keywords' },
+  { code: 'auto', label: 'Auto', hint: 'Match input language' },
+];
+
+export interface UserPreferences {
+  defaultLanguage: StudyLanguageCode;
+  defaultMarkWeight: MarkWeight;
+}
+
+export type AppTheme = 'day' | 'night';
+
+export interface SyllabusChip {
+  id: string;
+  label: string;
+  prompt: string;
+}
+
+export const SYLLABUS_CHIPS: SyllabusChip[] = [
+  {
+    id: 'lens-formula',
+    label: 'Lens Formula',
+    prompt: 'Explain the lens formula (1/f = 1/v − 1/u) and sign convention for convex lenses.',
+  },
+  {
+    id: 'quadratic-roots',
+    label: 'Quadratic Roots',
+    prompt: 'Explain the nature of roots of a quadratic equation using the discriminant (b² − 4ac).',
+  },
+  {
+    id: 'photosynthesis',
+    label: 'Photosynthesis',
+    prompt: 'Explain the process of photosynthesis, including light-dependent and light-independent stages.',
+  },
+  {
+    id: 'swadeshi-movement',
+    label: 'Swadeshi Movement',
+    prompt: 'Explain the causes, key features, and historical impact of the Swadeshi Movement in Bengal.',
+  },
+];
+
+export interface AttachedPhoto {
+  id: string;
+  name: string;
+  mimeType: string;
+  sizeBytes: number;
+  base64Data: string;
+  previewUrl: string;
+}
+
+export interface AttachedFile {
+  id: string;
+  name: string;
+  kind: 'pdf' | 'txt' | 'docx';
+  mimeType: string;
+  sizeBytes: number;
+  base64Data?: string;
+  textContent?: string;
+}
+
+export interface QuizQuestion {
+  id: string;
+  question: string;
+  options: string[];
+  correctIndex: number;
+  explanation: string;
+  sourceCue?: string;
+}
+
+export interface QuizSummary {
+  completedAt: number;
+  score: number;
+  total: number;
+  languageLabel: string;
+  questions: QuizQuestion[];
+  answers: Record<string, number>;
+}
+
 export interface EngineCapability {
   id: string;
   title: string;

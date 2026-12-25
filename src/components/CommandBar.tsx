@@ -1,10 +1,21 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { ArrowRight, Loader2 } from 'lucide-react';
+import { ArrowRight, Bookmark, Camera, Command, FileText, Loader2, LogOut, X } from 'lucide-react';
+import type { User } from 'firebase/auth';
 import {
   CYCLING_PLACEHOLDERS,
+  MARK_WEIGHTS,
+  STUDY_LANGUAGE_OPTIONS,
+  SYLLABUS_CHIPS,
+  type AttachedFile,
+  type AttachedPhoto,
   type AudienceQuickAction,
+  type MarkWeight,
+  type StudyLanguageCode,
+  type SyllabusChip,
+  type WorkflowMode,
 } from '../data/doxaData';
+import { AttachmentMenu } from './AttachmentMenu';
 
 interface CommandBarProps {
   prompt: string;
@@ -12,9 +23,46 @@ interface CommandBarProps {
   quickActions: AudienceQuickAction[];
   activeQuickId: string | null;
   onQuickAction: (action: AudienceQuickAction) => void;
+  activeWorkflow: WorkflowMode;
+  onWorkflowChange: (mode: WorkflowMode) => void;
+  markWeight: MarkWeight;
+  onMarkWeightChange: (weight: MarkWeight) => void;
+  studyLanguage: StudyLanguageCode;
+  onStudyLanguageChange: (code: StudyLanguageCode) => void;
+  onSelectSyllabusChip: (chip: SyllabusChip) => void;
+  attachedPhoto: AttachedPhoto | null;
+  onPhotoSelect: (file: File) => void;
+  onPhotoRemove: () => void;
+  photoError: string | null;
+  visionAvailable: boolean;
+  photoFallbackOpen: boolean;
+  onTogglePhotoFallback: (open: boolean) => void;
+  attachedFile: AttachedFile | null;
+  onFileSelect: (file: File) => void;
+  onFileRemove: () => void;
+  fileError: string | null;
+  savedCount: number;
+  onOpenShelf: () => void;
+  user: User | null;
+  authReady: boolean;
+  guestRunsUsed: number;
+  guestRunLimit: number;
+  onOpenAuth: () => void;
+  onLogout: () => void;
   onSubmit: () => void;
   isLoading: boolean;
   textareaRef: React.RefObject<HTMLTextAreaElement | null>;
+}
+
+const MODE_OPTIONS: { mode: WorkflowMode; label: string }[] = [
+  { mode: 'study-guide', label: 'Study' },
+  { mode: 'translate', label: 'Translate' },
+  { mode: 'general', label: 'Guided' },
+];
+
+function formatPhotoSize(bytes: number): string {
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
 type Snowball = {
@@ -77,10 +125,52 @@ export function CommandBar({
   quickActions,
   activeQuickId,
   onQuickAction,
+  activeWorkflow,
+  onWorkflowChange,
+  markWeight,
+  onMarkWeightChange,
+  studyLanguage,
+  onStudyLanguageChange,
+  onSelectSyllabusChip,
+  attachedPhoto,
+  onPhotoSelect,
+  onPhotoRemove,
+  photoError,
+  visionAvailable,
+  photoFallbackOpen,
+  onTogglePhotoFallback,
+  attachedFile,
+  onFileSelect,
+  onFileRemove,
+  fileError,
+  savedCount,
+  onOpenShelf,
+  user,
+  authReady,
+  guestRunsUsed,
+  guestRunLimit,
+  onOpenAuth,
+  onLogout,
   onSubmit,
   isLoading,
   textareaRef,
 }: CommandBarProps) {
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const canSubmit = Boolean(
+    prompt.trim() ||
+      (attachedPhoto && visionAvailable && !photoFallbackOpen) ||
+      (attachedFile && attachedFile.kind !== 'docx')
+  );
+  const remainingGuestRuns = Math.max(0, guestRunLimit - guestRunsUsed);
+  const isAnalyzingCv = Boolean(isLoading && attachedPhoto && visionAvailable && !photoFallbackOpen);
+  const langLabelShort =
+    studyLanguage === 'en'
+      ? 'EN'
+      : studyLanguage === 'bn'
+        ? 'বাংলা'
+        : studyLanguage === 'bilingual'
+          ? 'BN+EN'
+          : 'Auto';
   const prefersReduced = useReducedMotion() ?? false;
   const [isFocused, setIsFocused] = useState(false);
   const [phraseIndex, setPhraseIndex] = useState(0);
@@ -400,13 +490,13 @@ export function CommandBar({
   const dots = '.'.repeat(dotCount);
 
   return (
-    <div className="mx-auto w-full max-w-[740px]">
+    <div className="mx-auto w-full max-w-[740px] print:hidden">
       {/* Continuous ambient snowfall across the hero/viewport */}
       {!prefersReduced && (
         <canvas
           ref={snowCanvasRef}
           aria-hidden="true"
-          className="pointer-events-none fixed inset-0 z-30"
+          className="pointer-events-none fixed inset-0 z-30 print:hidden"
         />
       )}
 
@@ -516,7 +606,7 @@ export function CommandBar({
           e.preventDefault();
           onSubmit();
         }}
-        className="doxa-command-card doxa-enter doxa-enter-delay-2 relative z-10 rounded-[26px] bg-white/96 p-5 backdrop-blur-md sm:p-6"
+        className="doxa-command-card doxa-enter doxa-enter-delay-2 relative z-10 overflow-visible rounded-[26px] bg-white/96 p-5 backdrop-blur-md sm:p-6"
       >
         {/* Top row: input with animated ellipsis-cycle placeholder + subtle ⌘K badge */}
         <div className="flex items-start justify-between gap-3">
@@ -561,36 +651,360 @@ export function CommandBar({
 
           <kbd
             title="Press Command+K or Ctrl+K to focus"
-            className="shrink-0 rounded-full border border-[#0F1115]/[0.08] bg-[#F8FAFC] px-2.5 py-1 font-mono text-[11px] font-medium text-[#64748B] select-none"
+            aria-label="Keyboard shortcut Command K"
+            className="hidden shrink-0 items-center gap-1 rounded-full border border-[#0F1115]/[0.08] bg-[#F8FAFC] px-2.5 py-1 font-mono text-[11px] font-medium tracking-[0.02em] text-[#64748B] select-none sm:inline-flex"
           >
-            ⌘K
+            <Command className="h-3 w-3 shrink-0" strokeWidth={2} aria-hidden="true" />
+            <span>K</span>
           </kbd>
         </div>
 
-        {/* Bottom row: only the rounded Run → pill button right-aligned */}
-        <div className="mt-3 flex items-center justify-end border-t border-[#0F1115]/[0.06] pt-3.5">
-          <button
-            type="submit"
-            disabled={isLoading || !prompt.trim()}
-            className="doxa-spring-control inline-flex h-10 items-center justify-center gap-1.5 rounded-full bg-[#0F1115] px-5 text-[13px] font-semibold text-white hover:bg-[#246BFD] disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#246BFD] focus-visible:ring-offset-2"
+        {/* Hidden shared file picker triggered by marquee Upload Photo item */}
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/*"
+          capture="environment"
+          className="sr-only"
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            if (file) onPhotoSelect(file);
+            e.target.value = '';
+          }}
+        />
+
+        {/* Blurred dotted marquee track inside lower/inner edge of command box */}
+        <div className="mt-2.5 overflow-hidden rounded-full border border-[#0F1115]/[0.06] bg-[#F8FAFC]/80">
+          <div
+            aria-label="Quick syllabus topics and photo upload"
+            className="doxa-marquee-strip py-1"
           >
-            {isLoading ? (
-              <>
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                <span>Running</span>
-              </>
-            ) : (
-              <>
-                <span>Run</span>
-                <ArrowRight className="h-3.5 w-3.5" strokeWidth={2.2} />
-              </>
+            <div className="doxa-marquee-track">
+              {[0, 1].map((dupIdx) => (
+                <div
+                  key={dupIdx}
+                  aria-hidden={dupIdx === 1}
+                  className="flex shrink-0 items-center gap-0 pr-1"
+                >
+                  {SYLLABUS_CHIPS.map((chip) => (
+                    <span key={`${dupIdx}-${chip.id}`} className="inline-flex items-center">
+                      <button
+                        type="button"
+                        tabIndex={dupIdx === 1 ? -1 : undefined}
+                        onClick={() => onSelectSyllabusChip(chip)}
+                        className="rounded-full px-2.5 py-1 text-[11.5px] font-medium text-[#475569] transition-colors hover:bg-white/90 hover:text-[#246BFD] cursor-pointer whitespace-nowrap"
+                      >
+                        {chip.label}
+                      </button>
+                      <span
+                        aria-hidden="true"
+                        className="select-none px-1 text-[12px] leading-none text-[#94A3B8]/80"
+                      >
+                        ·
+                      </span>
+                    </span>
+                  ))}
+
+                  <span className="inline-flex items-center">
+                    <button
+                      type="button"
+                      tabIndex={dupIdx === 1 ? -1 : undefined}
+                      onClick={() => fileInputRef.current?.click()}
+                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11.5px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                        attachedPhoto
+                          ? 'bg-[#EFF6FF] text-[#1E3A8A]'
+                          : 'text-[#334155] hover:bg-white/90 hover:text-[#246BFD]'
+                      }`}
+                    >
+                      <Camera className="h-3 w-3 shrink-0 text-[#246BFD]" strokeWidth={2} />
+                      <span>{attachedPhoto ? 'Change Photo' : 'Upload Photo'}</span>
+                    </button>
+                    <span
+                      aria-hidden="true"
+                      className="select-none px-1 text-[12px] leading-none text-[#94A3B8]/80"
+                    >
+                      ·
+                    </span>
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* Photo / File error message */}
+        {(photoError || fileError) && (
+          <p
+            role="alert"
+            className="mt-2.5 rounded-[10px] border border-rose-200 bg-rose-50/80 px-3 py-2 text-[12px] leading-[1.45] text-rose-800"
+          >
+            {photoError || fileError}
+          </p>
+        )}
+
+        {/* Attached file chip (PDF / TXT / DOCX) */}
+        {attachedFile && (
+          <div className="mt-3 flex w-full min-w-0 items-center gap-3 overflow-hidden rounded-[12px] border border-[#0F1115]/[0.08] bg-[#F8FAFC] p-2.5">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[8px] bg-[#EFF6FF] text-[#246BFD]">
+              <FileText className="h-4 w-4" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-[12.5px] font-medium text-[#0F1115]">
+                {attachedFile.name}
+              </p>
+              <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-[#64748B]">
+                <span className="uppercase">{attachedFile.kind}</span>
+                <span aria-hidden="true">·</span>
+                <span className="tabular-nums">{formatPhotoSize(attachedFile.sizeBytes)}</span>
+                <span aria-hidden="true">·</span>
+                <span
+                  className={
+                    attachedFile.kind === 'docx'
+                      ? 'font-medium text-amber-700'
+                      : 'font-medium text-[#246BFD]'
+                  }
+                >
+                  {attachedFile.kind === 'docx' ? 'Paste text to continue' : 'Ready to run'}
+                </span>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={onFileRemove}
+              className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full border border-[#0F1115]/[0.1] bg-white px-2.5 text-[11.5px] font-medium text-[#475569] transition-colors hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700 cursor-pointer whitespace-nowrap"
+            >
+              <X className="h-3 w-3" />
+              <span>Remove</span>
+            </button>
+          </div>
+        )}
+
+        {attachedFile?.kind === 'docx' && (
+          <div className="mt-2.5 rounded-[12px] border border-amber-200/80 bg-amber-50/70 px-3 py-2 text-[12px] leading-[1.5] text-amber-950">
+            DOCX files cannot be parsed directly in the browser. Paste the key lines into the box above, or upload a PDF or TXT copy.
+          </div>
+        )}
+
+        {/* Live thumbnail preview & Remove option */}
+        {attachedPhoto && (
+          <div className="mt-3 flex w-full min-w-0 items-center gap-3 overflow-hidden rounded-[12px] border border-[#0F1115]/[0.08] bg-[#F8FAFC] p-2.5">
+            <img
+              src={attachedPhoto.previewUrl}
+              alt={`Preview of ${attachedPhoto.name}`}
+              className="h-12 w-12 shrink-0 rounded-[8px] border border-[#0F1115]/[0.08] object-cover"
+            />
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-[12.5px] font-medium text-[#0F1115]">
+                {attachedPhoto.name}
+              </p>
+              <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-[#64748B]">
+                <span className="tabular-nums">{formatPhotoSize(attachedPhoto.sizeBytes)}</span>
+                <span aria-hidden="true">·</span>
+                <span
+                  className={
+                    visionAvailable && !photoFallbackOpen
+                      ? 'font-medium text-[#246BFD]'
+                      : 'font-medium text-amber-700'
+                  }
+                >
+                  {visionAvailable && !photoFallbackOpen
+                    ? 'Ready for revision sheet'
+                    : 'Fallback draft mode'}
+                </span>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={onPhotoRemove}
+              className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full border border-[#0F1115]/[0.1] bg-white px-2.5 text-[11.5px] font-medium text-[#475569] transition-colors hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700 cursor-pointer whitespace-nowrap"
+            >
+              <X className="h-3 w-3" />
+              <span>Remove</span>
+            </button>
+          </div>
+        )}
+
+        {/* Honest fallback panel when vision is unavailable or failed */}
+        {attachedPhoto && (!visionAvailable || photoFallbackOpen) && (
+          <div className="mt-2.5 rounded-[12px] border border-amber-200/80 bg-amber-50/70 px-3 py-2.5 text-[12px] leading-[1.55] text-amber-950">
+            <p>
+              Direct photo reading is in fallback mode right now. Type or paste the visible lines from your photo into the box above, review any formulas, and tap <strong>Run</strong> to build your revision sheet.
+            </p>
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  if (!prompt.trim()) {
+                    onPromptChange(
+                      'Convert these lines from my study photo into a structured revision sheet:\n\n'
+                    );
+                  }
+                  textareaRef.current?.focus();
+                }}
+                className="rounded-full border border-amber-300 bg-white px-2.5 py-1 text-[11.5px] font-medium text-amber-900 hover:bg-amber-100/60 cursor-pointer whitespace-nowrap"
+              >
+                Paste extracted lines
+              </button>
+              {visionAvailable && (
+                <button
+                  type="button"
+                  onClick={() => onTogglePhotoFallback(false)}
+                  className="text-[11.5px] font-medium text-[#246BFD] underline-offset-4 hover:underline cursor-pointer"
+                >
+                  Retry photo reading
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Bottom row: + Attachment menu + Mode + Mark-Weight + Language + Context pill + Run */}
+        <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2.5 border-t border-[#0F1115]/[0.06] pt-3.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <AttachmentMenu
+              size="sm"
+              disabled={isLoading}
+              onSelectFile={onFileSelect}
+              onSelectImage={onPhotoSelect}
+            />
+
+            {/* Compact Mode segmented pill */}
+            <div
+              role="group"
+              aria-label="Workflow mode"
+              className="inline-flex items-center rounded-full border border-[#0F1115]/[0.08] bg-[#F8FAFC] p-0.5"
+            >
+              {MODE_OPTIONS.map((opt) => {
+                const isSelected =
+                  activeWorkflow === opt.mode ||
+                  (opt.mode === 'general' &&
+                    activeWorkflow !== 'study-guide' &&
+                    activeWorkflow !== 'translate');
+                return (
+                  <button
+                    key={opt.mode}
+                    type="button"
+                    aria-pressed={isSelected}
+                    onClick={() => onWorkflowChange(opt.mode)}
+                    className={`rounded-full px-2.5 py-1 text-[11.5px] font-medium transition-all cursor-pointer whitespace-nowrap ${
+                      isSelected
+                        ? 'bg-white text-[#0F1115] shadow-[0_1px_3px_rgba(15,17,21,0.1)]'
+                        : 'text-[#64748B] hover:text-[#0F1115]'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Sleek Mark-Weight segmented pill (2M | 3M | 5M) */}
+            <div
+              role="group"
+              aria-label="Answer mark weight"
+              className={`inline-flex items-center rounded-full border p-0.5 transition-opacity ${
+                activeWorkflow === 'study-guide'
+                  ? 'border-[#246BFD]/20 bg-[#EFF6FF]/70 opacity-100'
+                  : 'border-[#0F1115]/[0.08] bg-[#F8FAFC] opacity-75 hover:opacity-100'
+              }`}
+            >
+              {MARK_WEIGHTS.map((w) => {
+                const active = activeWorkflow === 'study-guide' && markWeight === w.value;
+                return (
+                  <button
+                    key={w.value}
+                    type="button"
+                    title={w.hint}
+                    aria-pressed={active}
+                    onClick={() => {
+                      if (activeWorkflow !== 'study-guide') {
+                        onWorkflowChange('study-guide');
+                      }
+                      onMarkWeightChange(w.value);
+                    }}
+                    className={`rounded-full px-2.5 py-1 font-mono text-[11px] font-semibold transition-all cursor-pointer whitespace-nowrap tabular-nums ${
+                      active
+                        ? 'bg-[#246BFD] text-white shadow-[0_1px_4px_rgba(36,107,253,0.3)]'
+                        : 'text-[#475569] hover:text-[#0F1115]'
+                    }`}
+                  >
+                    {w.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Language segmented pill (Auto | বাংলা | BN + EN) */}
+            <div
+              role="group"
+              aria-label="Output language"
+              className="inline-flex items-center rounded-full border border-[#0F1115]/[0.08] bg-[#F8FAFC] p-0.5"
+            >
+              {STUDY_LANGUAGE_OPTIONS.map((lang) => {
+                const active = studyLanguage === lang.code;
+                return (
+                  <button
+                    key={lang.code}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => onStudyLanguageChange(lang.code)}
+                    className={`rounded-full px-2.5 py-1 text-[11.5px] font-medium transition-all cursor-pointer whitespace-nowrap ${
+                      active
+                        ? 'bg-white text-[#0F1115] shadow-[0_1px_3px_rgba(15,17,21,0.1)]'
+                        : 'text-[#64748B] hover:text-[#0F1115]'
+                    }`}
+                  >
+                    {lang.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="ml-auto flex items-center gap-2">
+            {(attachedPhoto || attachedFile || isAnalyzingCv) && (
+              <span
+                className={`hidden sm:inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-[10.5px] font-medium tabular-nums whitespace-nowrap ${
+                  isAnalyzingCv
+                    ? 'border-[#246BFD]/30 bg-[#EFF6FF] text-[#246BFD]'
+                    : 'border-[#0F1115]/[0.08] bg-[#F8FAFC] text-[#64748B]'
+                }`}
+              >
+                <span
+                  className={`h-1.5 w-1.5 rounded-full bg-[#246BFD] ${isAnalyzingCv ? 'animate-pulse' : ''}`}
+                  aria-hidden="true"
+                />
+                <span>
+                  {isAnalyzingCv
+                    ? 'Analyzing image (CV)...'
+                    : `Ready · ${activeWorkflow === 'study-guide' ? markWeight : 'Guided'} · ${langLabelShort}`}
+                </span>
+              </span>
             )}
-          </button>
+
+            <button
+              type="submit"
+              disabled={isLoading || !canSubmit}
+              className="doxa-spring-control inline-flex h-10 items-center justify-center gap-1.5 rounded-full bg-[#0F1115] px-5 text-[13px] font-semibold text-white hover:bg-[#246BFD] disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#246BFD] focus-visible:ring-offset-2"
+            >
+              {isLoading ? (
+                <>
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  <span>Running</span>
+                </>
+              ) : (
+                <>
+                  <span>Run</span>
+                  <ArrowRight className="h-3.5 w-3.5" strokeWidth={2.2} />
+                </>
+              )}
+            </button>
+          </div>
         </div>
       </form>
 
-      {/* 4 fully rounded pill-shaped persona quick-action buttons */}
-      <div className="doxa-enter doxa-enter-delay-3 mt-4 flex flex-wrap items-center justify-center gap-2">
+      {/* Compact secondary row: Audience pills + Saved Sheets + single Auth pill */}
+      <div className="doxa-enter doxa-enter-delay-3 mt-4 flex flex-wrap items-center justify-center gap-1.5 sm:gap-2">
         {quickActions.map((action, idx) => {
           const active = activeQuickId === action.id;
           return (
@@ -600,7 +1014,7 @@ export function CommandBar({
               disabled={isLoading}
               style={{ animationDelay: `${210 + idx * 45}ms` }}
               onClick={() => onQuickAction(action)}
-              className={`doxa-spring-control rounded-full border px-4 py-2 text-[13px] font-medium cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#246BFD] ${
+              className={`doxa-spring-control rounded-full border px-3.5 py-1.5 text-[12.5px] font-medium cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#246BFD] ${
                 active
                   ? 'border-[#246BFD] bg-white text-[#246BFD] shadow-sm backdrop-blur-md'
                   : 'border-white/75 bg-white/86 text-[#0F1115] backdrop-blur-md hover:border-white hover:bg-white hover:shadow-[0_6px_18px_-8px_rgba(15,17,21,0.18)]'
@@ -610,6 +1024,49 @@ export function CommandBar({
             </button>
           );
         })}
+
+        <button
+          type="button"
+          onClick={onOpenShelf}
+          className="doxa-spring-control inline-flex items-center gap-1.5 rounded-full border border-white/75 bg-white/86 px-3.5 py-1.5 text-[12.5px] font-medium text-[#0F1115] backdrop-blur-md hover:border-[#246BFD]/40 hover:bg-white hover:text-[#246BFD] hover:shadow-[0_6px_18px_-8px_rgba(15,17,21,0.18)] cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#246BFD]"
+        >
+          <Bookmark className="h-3.5 w-3.5 text-[#246BFD]" strokeWidth={2} />
+          <span>Saved Sheets</span>
+          {savedCount > 0 && (
+            <span className="font-mono text-[11px] font-semibold text-[#246BFD] tabular-nums">
+              {savedCount}
+            </span>
+          )}
+        </button>
+
+        {authReady && (
+          user ? (
+            <button
+              type="button"
+              onClick={onLogout}
+              title={`Signed in as ${user.email ?? 'user'} — click to log out`}
+              className="doxa-spring-control inline-flex items-center gap-1.5 rounded-full border border-white/75 bg-white/88 pl-2 pr-3 py-1.5 text-[12.5px] font-medium text-[#0F1115] backdrop-blur-md hover:border-rose-200 hover:bg-white hover:text-rose-700 cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#246BFD]"
+            >
+              <LogOut className="h-3.5 w-3.5 text-[#64748B]" strokeWidth={2} />
+              <span className="max-w-[110px] truncate">
+                {user.displayName?.split(' ')[0] || user.email?.split('@')[0] || 'Log out'}
+              </span>
+              <span aria-hidden="true" className="text-[#94A3B8]">·</span>
+              <span className="font-semibold">Log out</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={onOpenAuth}
+              className="doxa-spring-control inline-flex items-center gap-1.5 rounded-full border border-white/80 bg-[#0F1115]/90 px-3.5 py-1.5 text-[12.5px] font-semibold text-white backdrop-blur-md hover:bg-[#246BFD] cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#246BFD]"
+            >
+              <span>Log in</span>
+              <span className="font-mono text-[10.5px] font-normal text-white/75 tabular-nums">
+                {remainingGuestRuns}/{guestRunLimit}
+              </span>
+            </button>
+          )
+        )}
       </div>
     </div>
   );

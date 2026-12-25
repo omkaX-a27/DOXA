@@ -60,7 +60,7 @@ export function DoxaMaskedFooter() {
       className="relative bg-white pb-0 text-[#0F1115]"
     >
       {/* Top footer copy & links */}
-      <div className="mx-auto flex max-w-6xl flex-col justify-between gap-6 border-t border-black/[0.08] px-4 pt-12 pb-8 sm:px-6 md:flex-row md:items-end">
+      <div className="relative z-20 mx-auto flex max-w-6xl flex-col justify-between gap-6 border-t border-black/[0.08] px-4 pt-12 pb-8 sm:px-6 md:flex-row md:items-end">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#64748B]">
             D0XA

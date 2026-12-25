@@ -1,8 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowUpRight, LayoutGrid, X } from 'lucide-react';
+import { ArrowUpRight, LayoutGrid, LogOut, X } from 'lucide-react';
+import type { User } from 'firebase/auth';
 
 interface FloatingNavProps {
   onNavigate: (sectionId: string) => void;
+  user: User | null;
+  authReady: boolean;
+  onOpenAuth: () => void;
+  onLogout: () => void;
 }
 
 const CENTER_LINKS = [
@@ -25,9 +30,55 @@ const DRAWER_SOCIALS = [
   { label: 'hello@d0xa.in', href: 'mailto:hello@d0xa.in' },
 ];
 
-export function FloatingNav({ onNavigate }: FloatingNavProps) {
+export function FloatingNav({
+  onNavigate,
+  user,
+  authReady,
+  onOpenAuth,
+  onLogout,
+}: FloatingNavProps) {
   const [open, setOpen] = useState(false);
+  const [hiddenByFooter, setHiddenByFooter] = useState(false);
   const navRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const footerEl = document.getElementById('footer') ?? document.querySelector('footer');
+    if (!footerEl) return;
+
+    const updateVisibility = () => {
+      const rect = footerEl.getBoundingClientRect();
+      // Hide once the footer meaningfully enters the viewport so lower CTAs and footer links stay unobstructed
+      const overlapThreshold = window.innerHeight * 0.9;
+      setHiddenByFooter(rect.top < overlapThreshold && rect.bottom > 0);
+    };
+
+    const observer = new IntersectionObserver(
+      () => {
+        updateVisibility();
+      },
+      {
+        rootMargin: '0px 0px -10% 0px',
+        threshold: [0, 0.05, 0.15, 0.3],
+      }
+    );
+
+    observer.observe(footerEl);
+    window.addEventListener('scroll', updateVisibility, { passive: true });
+    window.addEventListener('resize', updateVisibility, { passive: true });
+    updateVisibility();
+
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('scroll', updateVisibility);
+      window.removeEventListener('resize', updateVisibility);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (hiddenByFooter && open) {
+      setOpen(false);
+    }
+  }, [hiddenByFooter, open]);
 
   useEffect(() => {
     if (!open) return;
@@ -52,12 +103,27 @@ export function FloatingNav({ onNavigate }: FloatingNavProps) {
     onNavigate(id);
   };
 
+  const userInitial = (user?.displayName || user?.email || 'D')
+    .trim()
+    .charAt(0)
+    .toUpperCase();
+
   return (
-    <header className="pointer-events-none fixed inset-x-0 top-0 z-50 flex justify-center px-4 pt-4 sm:pt-5">
-      <div ref={navRef} className="pointer-events-auto relative w-full max-w-[540px]">
+    <header
+      aria-hidden={hiddenByFooter}
+      className={`pointer-events-none fixed inset-x-0 top-0 z-40 flex justify-center px-4 pt-4 transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] sm:pt-5 ${
+        hiddenByFooter ? '-translate-y-4 opacity-0' : 'translate-y-0 opacity-100'
+      }`}
+    >
+      <div
+        ref={navRef}
+        className={`relative w-full max-w-[600px] ${
+          hiddenByFooter ? 'pointer-events-none invisible' : 'pointer-events-auto'
+        }`}
+      >
         <nav
           aria-label="Primary navigation"
-          className="doxa-nav-pill flex h-12 items-center justify-between gap-4 rounded-full px-4 sm:px-5"
+          className="doxa-nav-pill flex h-12 items-center justify-between gap-3 rounded-full px-4 sm:px-5"
         >
           {/* Wordmark */}
           <button
@@ -69,7 +135,7 @@ export function FloatingNav({ onNavigate }: FloatingNavProps) {
           </button>
 
           {/* Three quiet center links */}
-          <div className="hidden sm:flex items-center gap-6">
+          <div className="hidden sm:flex items-center gap-5">
             {CENTER_LINKS.map((link) => (
               <button
                 key={link.id}
@@ -82,20 +148,69 @@ export function FloatingNav({ onNavigate }: FloatingNavProps) {
             ))}
           </div>
 
-          {/* Compact grid/menu button */}
-          <button
-            type="button"
-            aria-label={open ? 'Close navigation drawer' : 'Open navigation drawer'}
-            aria-expanded={open}
-            onClick={() => setOpen((prev) => !prev)}
-            className="flex h-8 w-8 items-center justify-center rounded-full text-[#0F1115] transition-colors duration-150 hover:bg-[#0F1115]/[0.06] cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#246BFD]"
-          >
-            {open ? (
-              <X className="h-4 w-4" strokeWidth={2} />
-            ) : (
-              <LayoutGrid className="h-4 w-4" strokeWidth={1.85} />
+          <div className="flex items-center gap-1.5 shrink-0">
+            {authReady && (
+              user ? (
+                <button
+                  type="button"
+                  onClick={onOpenAuth}
+                  title={user.email ?? 'Account'}
+                  className="inline-flex h-8 items-center gap-1.5 rounded-full border border-[#0F1115]/[0.08] bg-white/80 pl-1 pr-2.5 text-[12px] font-medium text-[#0F1115] transition-colors hover:border-[#246BFD]/35 hover:text-[#246BFD] cursor-pointer whitespace-nowrap"
+                >
+                  {user.photoURL ? (
+                    <img
+                      src={user.photoURL}
+                      alt=""
+                      className="h-6 w-6 rounded-full object-cover"
+                    />
+                  ) : (
+                    <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#246BFD] text-[10.5px] font-semibold text-white">
+                      {userInitial}
+                    </span>
+                  )}
+                  <span className="hidden max-w-[92px] truncate sm:inline">
+                    {user.displayName?.split(' ')[0] || user.email?.split('@')[0]}
+                  </span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={onOpenAuth}
+                  className="inline-flex h-8 items-center rounded-full border border-[#0F1115]/[0.1] bg-white/85 px-3 text-[12px] font-semibold text-[#0F1115] transition-colors hover:border-[#246BFD]/45 hover:text-[#246BFD] cursor-pointer whitespace-nowrap"
+                >
+                  Log in
+                </button>
+              )
             )}
-          </button>
+
+            {/* Quick logout icon button when signed in */}
+            {authReady && user && (
+              <button
+                type="button"
+                onClick={onLogout}
+                aria-label="Log out"
+                title="Log out"
+                className="flex h-8 w-8 items-center justify-center rounded-full text-[#64748B] transition-colors hover:bg-[#0F1115]/[0.06] hover:text-[#0F1115] cursor-pointer shrink-0"
+              >
+                <LogOut className="h-3.5 w-3.5" strokeWidth={2} />
+              </button>
+            )}
+
+            {/* Compact grid/menu button */}
+            <button
+              type="button"
+              aria-label={open ? 'Close navigation drawer' : 'Open navigation drawer'}
+              aria-expanded={open}
+              onClick={() => setOpen((prev) => !prev)}
+              className="flex h-8 w-8 items-center justify-center rounded-full text-[#0F1115] transition-colors duration-150 hover:bg-[#0F1115]/[0.06] cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#246BFD]"
+            >
+              {open ? (
+                <X className="h-4 w-4" strokeWidth={2} />
+              ) : (
+                <LayoutGrid className="h-4 w-4" strokeWidth={1.85} />
+              )}
+            </button>
+          </div>
         </nav>
 
         {/* Smooth hazy glass dropdown drawer */}

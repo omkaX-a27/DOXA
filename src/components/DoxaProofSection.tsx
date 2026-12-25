@@ -300,35 +300,46 @@ export function DoxaProofSection() {
     useState<ProofSectionItem['id']>('study');
   const [langIndex, setLangIndex] = useState(0);
   const [paused, setPaused] = useState(false);
-  const [copied, setCopied] = useState(false);
+  const [copiedCode, setCopiedCode] = useState<LangCode | null>(null);
 
   const currentSection =
     PROOF_SECTIONS.find((s) => s.id === activeSectionId) ?? PROOF_SECTIONS[0];
-  const currentAnswer =
-    currentSection.answers[langIndex % currentSection.answers.length];
+  const languages = currentSection.answers;
+  const activeIndex = langIndex % languages.length;
+  const activeLang = languages[activeIndex];
+  const isCopied = copiedCode === activeLang.code;
+  const isAutoCycling = !paused && !prefersReduced;
 
   useEffect(() => {
-    if (paused || prefersReduced) return;
-    const timer = window.setInterval(() => {
-      setLangIndex((prev) => (prev + 1) % currentSection.answers.length);
-      setCopied(false);
+    if (!isAutoCycling) return;
+    const timer = window.setTimeout(() => {
+      setLangIndex((prev) => (prev + 1) % languages.length);
+      setCopiedCode(null);
     }, CYCLE_MS);
-    return () => window.clearInterval(timer);
-  }, [paused, prefersReduced, currentSection.answers.length]);
+    return () => window.clearTimeout(timer);
+  }, [isAutoCycling, activeIndex, languages.length, activeSectionId]);
 
   const handleSelectSection = (id: ProofSectionItem['id']) => {
     setActiveSectionId(id);
     setLangIndex(0);
-    setCopied(false);
+    setCopiedCode(null);
+  };
+
+  const handleSelectLanguage = (idx: number) => {
+    setLangIndex(idx);
+    setCopiedCode(null);
   };
 
   const handleCopy = async () => {
     try {
-      await navigator.clipboard.writeText(currentAnswer.copyText);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1800);
+      await navigator.clipboard.writeText(activeLang.copyText);
+      const code = activeLang.code;
+      setCopiedCode(code);
+      window.setTimeout(() => {
+        setCopiedCode((prev) => (prev === code ? null : prev));
+      }, 1800);
     } catch {
-      setCopied(false);
+      setCopiedCode(null);
     }
   };
 
@@ -389,10 +400,10 @@ export function DoxaProofSection() {
                         <motion.span
                           layoutId="doxaInputTabPill"
                           transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                          className="absolute inset-0 -z-10 rounded-full bg-[#0F1115]"
+                          className="absolute inset-0 z-0 rounded-full bg-[#0F1115]"
                         />
                       )}
-                      {item.label}
+                      <span className="relative z-10">{item.label}</span>
                     </button>
                   );
                 })}
@@ -443,16 +454,14 @@ export function DoxaProofSection() {
                   D0XA Output
                 </span>
                 <div className="flex flex-wrap gap-1">
-                  {currentSection.answers.map((ans, idx) => {
-                    const active = idx === langIndex;
+                  {languages.map((ans, idx) => {
+                    const active = idx === activeIndex;
                     return (
                       <button
                         key={ans.code}
                         type="button"
-                        onClick={() => {
-                          setLangIndex(idx);
-                          setCopied(false);
-                        }}
+                        aria-pressed={active}
+                        onClick={() => handleSelectLanguage(idx)}
                         className={`cursor-pointer rounded-full px-2.5 py-0.5 text-[10px] font-medium transition ${
                           active
                             ? 'bg-[#246BFD] text-white'
@@ -468,24 +477,24 @@ export function DoxaProofSection() {
 
               <AnimatePresence mode="wait">
                 <motion.div
-                  key={`${currentSection.id}-${currentAnswer.code}`}
-                  initial={prefersReduced ? false : { opacity: 0, y: 8 }}
+                  key={`${currentSection.id}-${activeLang.code}`}
+                  initial={prefersReduced ? false : { opacity: 0, y: 6 }}
                   animate={{ opacity: 1, y: 0 }}
-                  exit={prefersReduced ? undefined : { opacity: 0, y: -8 }}
-                  transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+                  exit={prefersReduced ? undefined : { opacity: 0, y: -6 }}
+                  transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
                   className="mt-4"
                 >
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <h3 className="text-sm font-semibold text-[#0F1115]">
-                      {currentAnswer.headline}
+                      {activeLang.headline}
                     </h3>
-                    <span className="rounded-full bg-[#FDF2F8] px-2.5 py-0.5 text-[10px] font-medium text-[#BE185D]">
-                      {currentAnswer.language}
+                    <span className="shrink-0 whitespace-nowrap rounded-full bg-[#FDF2F8] px-2.5 py-0.5 text-[10px] font-medium tracking-[0.01em] text-[#BE185D]">
+                      {activeLang.language}
                     </span>
                   </div>
 
                   <ul className="mt-3 space-y-2 text-sm text-[#0F1115]">
-                    {currentAnswer.bullets.map((line, i) => (
+                    {activeLang.bullets.map((line, i) => (
                       <li
                         key={line}
                         className="flex items-start gap-2.5 rounded-xl bg-[#F8FAFC] px-3.5 py-2.5"
@@ -501,16 +510,16 @@ export function DoxaProofSection() {
               </AnimatePresence>
             </div>
 
-            <div className="mt-6 flex items-center justify-between gap-3">
-              <span className="text-[11px] text-[#64748B]">
-                Auto-fading • {currentAnswer.language} ({langIndex + 1}/{currentSection.answers.length})
+            <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
+              <span className="tabular-nums text-[11px] tracking-[0.01em] text-[#64748B]">
+                {isAutoCycling ? 'Auto-fading' : 'Paused'} • {activeLang.language} ({activeIndex + 1}/{languages.length})
               </span>
               <button
                 type="button"
                 onClick={handleCopy}
-                className="cursor-pointer rounded-full border border-black/10 bg-[#0F1115] px-4 py-1.5 text-xs font-medium text-white transition hover:bg-[#246BFD] active:scale-95"
+                className="cursor-pointer whitespace-nowrap rounded-full border border-black/10 bg-[#0F1115] px-4 py-1.5 text-xs font-medium text-white transition hover:bg-[#246BFD] active:scale-95"
               >
-                {copied ? 'Copied ✓' : `Copy ${currentAnswer.language}`}
+                {isCopied ? 'Copied ✓' : `Copy ${activeLang.language}`}
               </button>
             </div>
           </div>

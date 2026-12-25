@@ -265,4 +265,123 @@
   .doxa-shimmer-dark {
     animation: none !important;
   }
+  .doxa-marquee-track {
+    animation: none !important;
+    transform: none !important;
+  }
+}
+
+@keyframes doxa-marquee-scroll {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.doxa-marquee-strip {
+  position: relative;
+  overflow: hidden;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  mask-image: linear-gradient(90deg, transparent 0%, #000 6%, #000 94%, transparent 100%);
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 6%, #000 94%, transparent 100%);
+}
+
+.doxa-marquee-track {
+  display: flex;
+  width: max-content;
+  align-items: center;
+  animation: doxa-marquee-scroll 26s linear infinite;
+  will-change: transform;
+}
+
+.doxa-marquee-strip:hover .doxa-marquee-track,
+.doxa-marquee-strip:focus-within .doxa-marquee-track {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .doxa-marquee-strip {
+    overflow-x: auto;
+    mask-image: none;
+    -webkit-mask-image: none;
+  }
+}
+
+html[data-theme='night'],
+html[data-theme='night'] body {
+  background-color: #000000;
+  color: #f4f4f5;
+}
+
+[data-theme='night'] .doxa-shimmer {
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.06) 25%,
+    rgba(255, 255, 255, 0.14) 50%,
+    rgba(255, 255, 255, 0.06) 75%
+  );
+  background-size: 200% 100%;
+  animation: doxa-shimmer 1.35s ease-in-out infinite;
+}
+
+@media print {
+  @page {
+    size: A4;
+    margin: 16mm;
+  }
+
+  html,
+  body {
+    background: #ffffff !important;
+    color: #0f1115 !important;
+    font-family: "Plus Jakarta Sans", "Noto Sans Bengali", "Noto Sans Devanagari", system-ui, sans-serif !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+    overflow: visible !important;
+  }
+
+  header,
+  footer,
+  canvas,
+  .no-print {
+    display: none !important;
+  }
+
+  .doxa-print-sheet {
+    display: block !important;
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    box-shadow: none !important;
+    background: #ffffff !important;
+    color: #0f1115 !important;
+    font-family: "Plus Jakarta Sans", "Noto Sans Bengali", system-ui, sans-serif !important;
+  }
+
+  .doxa-print-sheet p,
+  .doxa-print-sheet li {
+    color: #1e293b !important;
+    line-height: 1.75 !important;
+    break-inside: avoid;
+  }
+
+  .doxa-print-sheet h2,
+  .doxa-print-sheet h3,
+  .doxa-print-sheet h4 {
+    color: #0f1115 !important;
+    break-after: avoid;
+  }
+
+  .doxa-keyword-anchor {
+    background: #eff6ff !important;
+    border-color: rgba(36, 107, 253, 0.28) !important;
+    color: #1e3a8a !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
 }
